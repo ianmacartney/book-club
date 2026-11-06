@@ -49,6 +49,10 @@ Tailwind CSS 4.
   A separate **Start reading** action begins the rotation and deadlines once
   the current book is over. A winner cannot be started twice or replaced by
   another poll before it starts; the direct-start shortcut also respects this.
+  Enter one section per line, in reading order (for example, `1–2`, then
+  `3–4`). Names, comma-separated ranges, and ellipses are literal title text;
+  they do not assign readers or expand into sections. Assignments follow the
+  book's rotation, which defaults to member join order.
 - **Every Sunday** a summary of everyone's stormy clouds is compiled.
 
 ## Development

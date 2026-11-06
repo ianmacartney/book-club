@@ -50,9 +50,10 @@ will not ship.
 
 **Every deploy tags the commit it shipped** (`scripts/tag-release.sh`, wired into
 the deploy/ship scripts) so "what's actually running?" is answerable from git.
-Kinds: `web-dev`, `mobile-ota`, `mobile-build`. `npm run releases` lists them
-newest-first. Because publishing bundles the *working tree*, the scripts refuse
-to ship a dirty tree — commit first, or `ALLOW_DIRTY=1 npm run …` to ship
+Kinds: `web-dev`, `backend-dev`, `mobile-ota`, `mobile-build`.
+`npm run releases` lists them newest-first. Because publishing bundles the
+*working tree*, the scripts refuse to ship a dirty tree — commit first, or
+`ALLOW_DIRTY=1 npm run …` to ship
 untagged (then the deployed code exists nowhere in git, so don't).
 
 Notes for agents:
@@ -63,12 +64,25 @@ Notes for agents:
   files (e.g. `convex/books.ts`) the typecheck in `npm run build` may fail.
   Don't deploy until the tree is stable. To ship just the frontend past a known
   backend type error, bypass the typecheck:
-  `static-hosting upload --build-command "npx vite build"`.
+  `static-hosting upload --dev --build-command "npx vite build"`.
 - **Production** (separate `descriptive-bullfrog-96` deployment) is not wired to
   a script yet. Ship prod deliberately with `static-hosting deploy` (targets
   prod, runs the full typechecked build).
 - Static routing: the component owns `/`; auth keeps `/auth`; any app-owned
   `convex/http.ts` routes live under `/api` (see `convex/convex.config.ts`).
+
+For an admin helper or other backend-only change, after the checks above and
+confirming `.env.local` targets the club's dev deployment, deploy and tag from
+the repo root without uploading a web bundle:
+
+```sh
+npm run ship:check && npx convex dev --once --typecheck enable && npm run tag -- backend-dev
+```
+
+When unrelated work is uncommitted, use a clean detached worktree of the
+intended commit for a release. Install its dependencies, provide its own
+gitignored deployment environment, and run the release checks there. Do not
+include another task's edits just to satisfy the clean-tree check.
 
 # Data administration guide
 
@@ -89,6 +103,14 @@ members who haven't nominated in an open poll, once per local day at their
 chosen time (even Sundays/breaks); off-grid members and ghosts are excluded.
 `pushups:clearBreakPenalties` previews by default and repairs at most 32 days,
 preserving real reports, obligations in other clubs, and frozen book results.
+
+Reminder details: `reminderSentDay` and `nominationReminderSentDay` are separate
+per-user local-day markers, preserved across settings edits. Checking in does
+not satisfy a nomination; simultaneous outstanding reasons share one push.
+Delivery rechecks preferences and whether the book/poll still needs action.
+There is no immediate club-wide push when someone nominates. Members must
+have a daily reminder time enabled and a registered, unpaused push token to
+receive the nudge. Tests live in `convex/reminders.test.ts`.
 
 **This deployment holds the club's real data** (8 years imported from
 iMessage). Never insert test data; verify reads with queries before writes.
@@ -183,7 +205,8 @@ case-insensitive (see `memberByName` in `convex/setup.ts`).
 
 ## Admin mutations (`convex/setup.ts`, all via `npx convex run`)
 
-All are idempotent and match people by name/username.
+These are internal admin functions. Use names or stored IDs as shown in each
+example; the section-repair helpers preview by default.
 
 ```sh
 # Fix or record a check-in for a specific local day (REPLACES the existing
@@ -272,6 +295,53 @@ npx convex run setup:rerollDailyQuote '{"clubId":"<club>","day":"2026-08-07"}'
 # dedupes on title+startedDay), setup:importCheckins (bulk, insert-if-absent,
 # never clobbers app data), setup:createGhostUser (ex-members).
 ```
+
+### Repairing a section plan
+
+Both clients split the setup text only on newlines. A line such as
+`Peter. 1-2, 11-12, … , 61-62` creates **one title**, not several assignments.
+Expand the intended ranges explicitly and put them in reading order before
+calling `expandBookSections`. Use `reorderBookRotation` separately to change
+the reader order; changing a person's name in a title has no effect on who
+is assigned.
+
+1. Read the book, its indexed sections, associated poll setup, and section
+   charges. Save the original records under `.context/` as private repair
+   evidence. Resolve names to the book's existing reader IDs.
+2. Preview with the exact current `expectedTitles` or `expectedRotation`.
+   These guards catch concurrent changes. The helpers require an active book,
+   consecutive sections matching its rotation, and no submissions, drafts,
+   advanced deadlines, or section charges. A refusal means the history needs
+   an explicit repair; do not clear writing or charges to bypass it.
+3. Apply the inspected arguments with `dryRun:false`, then read back the
+   book, all sections, and poll setup. Check IDs, titles, assignments, first
+   deadline, and unchanged punishment/results. Expansion adds rows and keeps
+   existing IDs; reordering keeps every row and changes assignments plus the
+   book and saved setup rotations. Tests: `convex/sectionRepair.test.ts`.
+
+These mutations send no announcements and update subscribed web/mobile
+clients directly. No frontend release is needed to display corrected data.
+Changing `books.rotation` alone is insufficient: sections store `assignedTo`,
+and the poll retains its saved setup.
+
+### September 2026 corrections (historical)
+
+- After *The Odyssey* finished September 15, the old rollover charged two
+  September 16 missed-day reports during the break. `clearBreakPenalties`
+  removed those reports and four clouds after a preview; submitted reports,
+  section charges, and the frozen book result were preserved. For another
+  incident, inspect the actual break dates before choosing its bounded range.
+- On September 29, *Theo of Golden* (`j57bs8yhn3vfnq328qtqks1shd8fb19j`) was
+  expanded from five person-grouped titles to 31 ranges, `1–2` through `61–62`.
+  Its rotation was then set to **Peter → Billy → Henry → Ian M → Ian S**,
+  repeating, with the October 1 first deadline preserved. There were no
+  submissions, drafts, or section charges at repair time. The helpers were
+  committed as `e4b012b` and `1e7bae8`, tagged
+  `backend-dev/20260929-210756` and `backend-dev/20260929-211212`. This records
+  the repair, not the book's current progress; inspect live state before any
+  further change.
+
+## Account administration
 
 **Signup does not claim an existing historical identity.** Live beta signup
 uses `authCallbacks.createUser` and creates a new `users` row, then sets its

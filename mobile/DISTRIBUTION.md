@@ -109,6 +109,14 @@ The banner can't appear in a dev build or Expo Go (`Updates.isEnabled` is false
 there, and the check/fetch/reload APIs reject), so it only ever shows in
 TestFlight/production builds.
 
+Backend behavior and mobile wording ship separately. Deploying Convex or the
+web app does not replace the bundle on a phone. This surfaced when push-ups
+were paused between books: the server correctly returned no obligation, but
+older phones still labeled that state "Sunday — rest day" until the mobile
+OTA containing "Between books" was published. By contrast, correcting book
+sections or assignments in the database is visible through existing live
+queries without an OTA.
+
 An OTA only reaches builds whose `runtimeVersion` matches. Ours is the
 `appVersion` policy, and `production` in eas.json bumps only the *build number*
 (`autoIncrement` + `appVersionSource: remote`), so `version` stays `1.0.0` and
@@ -205,6 +213,7 @@ remember:
 | `mobile-ota/<timestamp>` | `npm run ota:production` |
 | `mobile-build/<timestamp>` | `npm run build:ios` |
 | `web-dev/<timestamp>` | `npm run deploy:dev` (repo root) |
+| `backend-dev/<timestamp>` | Manual backend-only deploy followed by `npm run tag -- backend-dev` (repo root; see `CLAUDE.md`) |
 
 `npm run releases` (repo root) lists them newest-first with their annotations —
 commit, subject, and the app version that gates OTA delivery.
@@ -222,9 +231,22 @@ would misattribute it. The EAS dashboard is the record for those.
 
 ## Day-to-day updates
 
+For a noninteractive OTA, use an explicit EAS environment. The current
+`ota:production` script does not supply `--environment` or a message, so run
+its checked steps directly from `mobile/` when those flags are needed:
+
 ```sh
-eas update --branch production --message "feed polish"
+npm run ship:check && npm run preflight && \
+  eas update --branch production --platform ios --environment production \
+    --message "fix(mobile): describe this release" --non-interactive && \
+  npm run tag -- mobile-ota
 ```
+
+After publishing, `eas channel:view production --json` identifies the branch
+and latest update group actually served to the club. Check its commit and
+runtime against the intended release; a successful backend deploy alone
+does not establish that a mobile change shipped.
+
 JS/asset changes reach every installed app on next launch — no TestFlight
 review, no re-install. Native changes (new Expo SDK, new native module) need
 a new `eas build` + TestFlight/APK round.
