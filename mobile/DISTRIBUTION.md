@@ -2,8 +2,9 @@
 
 Five friends, two platforms, no App Store review drama. The plan: **EAS Build
 for binaries, TestFlight for iPhones, direct APK for Androids, EAS Update for
-everything after that.** You only build native binaries when the native layer
-changes; day-to-day JS/UI changes ship over the air in minutes.
+everything after that.** Build native binaries when the native layer changes
+or a TestFlight build needs renewing; day-to-day JS/UI changes ship over the
+air in minutes.
 
 ## One-time setup (~1 evening)
 
@@ -59,6 +60,31 @@ few times a year.
 exports and updates are iOS-only (and preflight is ~2× faster for it). The
 `android` block in app.json is inert but kept for whenever that changes; flip
 `platforms` back to `["ios","android"]` and it wakes up.
+
+### Recovering from “beta has expired”
+
+TestFlight builds expire after 90 days. **An EAS Update (OTA) does not renew
+that window** — upload a fresh iOS build, even if no app code has changed.
+See [Apple's TestFlight overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/).
+
+From the repo root, with changes committed:
+
+```sh
+cd mobile
+npm run build:ios
+npm run submit:ios
+```
+
+`build:ios` checks for a clean working tree, runs preflight, builds with the
+production profile, and pushes a release tag. EAS automatically increments
+the build number. In the submission prompt, select the build just created.
+
+After Apple finishes processing, open **App Store Connect → Push Up Club →
+TestFlight** and ensure the new build is available to the existing tester
+group. Testers then open TestFlight on their phones and tap **Update**.
+External testing may require beta review. This renews the TestFlight beta;
+a public App Store release requires a separate review submission. See
+[Expo's iOS submission guide](https://docs.expo.dev/submit/ios/).
 
 ## What the club actually experiences
 
@@ -289,7 +315,8 @@ new binary so OTA and native stay matched.
    (Henry's usually game) on TestFlight for a week.
 3. Add the rest of the club. Announce in the chat that stars now live here.
 4. Iterate over EAS Update (`ota:preview` → verify → `ota:promote`); rebuild
-   binaries only on SDK bumps or other native changes.
+   binaries on SDK bumps or other native changes, and before the installed
+   TestFlight build's 90-day window expires.
 
 ## Costs, total
 
