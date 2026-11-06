@@ -2,7 +2,7 @@
 
 Web, mobile and backend pin Convex Auth v2 `2.0.0-beta.0`. Username + password
 uses the existing live dev deployment (`expo.extra.convexUrl` in app.json).
-See the [migration runbook](../migrations/2026-10-auth-beta/README.md).
+See the [completed migration record](../migrations/2026-10-auth-beta/README.md).
 
 `api.auth` preserves the alpha mutation names, function kinds and response
 envelopes for installed phone bundles. Updated providers and password hooks
@@ -12,7 +12,9 @@ with their existing username and password. Already-issued access tokens remain
 valid until expiry (at most one hour). Keep the deployment URL, SecureStore
 adapter, signing keys and `/auth` JWKS URL unchanged.
 
-Deploy the backend before the web client and mobile OTA. This password-only
+The October 21 cutover shipped backend, web and mobile OTA; Ian confirmed
+successful re-login on October 22. For future upgrades, deploy the backend
+before the web client and mobile OTA. This password-only
 upgrade needs no native capability change. Passkeys remain a separate web
 experiment; iOS enrollment needs native integration, an associated domain,
 and a new binary.

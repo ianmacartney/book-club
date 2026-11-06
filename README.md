@@ -68,7 +68,7 @@ mutations; updated web and mobile clients use `api.authBeta`.
 
 The hard cutover preserves usernames, passwords, app user IDs and club history.
 Old refresh sessions are retired, so members sign in again with their existing
-credentials. See the [migration runbook](migrations/2026-10-auth-beta/README.md)
+credentials. See the [completed migration record](migrations/2026-10-auth-beta/README.md)
 for validation, rollback and the separate passkey experiment.
 
 ## How it hangs together

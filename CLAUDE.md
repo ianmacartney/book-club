@@ -229,12 +229,6 @@ npx convex run setup:setMemberRole \
 # unless the row is unreferenced everywhere, so it can't eat a real member:
 npx convex run setup:deleteOrphanUser '{"userId":"<usersId>"}'
 
-# One-shot: copy usernames from the core `accounts` table into the
-# `authUsername` component (the Convex Auth bump moved them). Until it runs on
-# a given deployment, EVERY existing member's sign-in fails USER_NOT_FOUND.
-# Idempotent; leaves account-less rows (Tucker) alone rather than inventing one:
-npx convex run setup:backfillAuthUsernames '{}'
-
 # Change the username someone types to sign in. Refuses if another row already
 # answers to it (by name or username) or if another account has claimed it:
 npx convex run setup:renameUsername \
@@ -279,23 +273,25 @@ npx convex run setup:rerollDailyQuote '{"clubId":"<club>","day":"2026-08-07"}'
 # never clobbers app data), setup:createGhostUser (ex-members).
 ```
 
-**Signing up no longer claims an existing identity.** `users.createUser` just
-inserts a new `users` row. It used to bind to an account-less row with the same
-username, which is how an ex-member was meant to sign in and land on his own
-history — that logic did not survive the v2 upgrade, so **Tucker (who has never
-signed up) would fork a fresh row rather than inherit his 305 check-ins.** Until
-it's restored, rewire him by hand right after he signs up (see below). The
-guard that stopped a *duplicate* is still there: `signUpWithPassword` rejects a
-username that already resolves (`USERNAME_TAKEN`) before the callback runs.
-That guard didn't exist when a second sign-up forked the duplicate "Peter" on
-2026-07-29.
+**Signup does not claim an existing historical identity.** Live beta signup
+uses `authCallbacks.createUser` and creates a new `users` row, then sets its
+display name in the same transaction. A matching display name does not link
+an account-less historical user. The October snapshot included six users but
+only five credentials; the migration intentionally did not invent the sixth
+login. Any future enrollment for that user must explicitly preserve their
+existing user ID and history. Duplicate normalized usernames are rejected by
+the password method (`USERNAME_TAKEN`).
 
 **Auth beta uses the default `auth` component**, at `/auth`, with canonical
 password accounts keyed by the app user ID. Usernames and password hashes
 remain in `authUsername` and `authPasswordProvider`. Never mount beta over a
-populated alpha `core/sessions` table. Migration scripts, historical trials,
-validation and rollback belong in `migrations/2026-10-auth-beta/`, not normal
-application scripts. Private exports and execution evidence stay in `.context/`.
+populated alpha `core/sessions` table. The migration completed October 21;
+Ian confirmed successful re-login October 22. The durable record is
+`migrations/2026-10-auth-beta/README.md`. One-time scripts/trials were archived
+at `c8d1e00` (`archive/auth-beta-migration-2026-10`); do not rerun them on the
+populated beta backend. Private backups/evidence stay in `.context/`.
+Keep the old-client API adapters and genuine-alpha regression fixtures until
+client compatibility is deliberately retired; those are not disposable tools.
 
 **Token lifetimes are set in `convex/lib/auth.ts`**: access tokens last one
 hour; the 30-day session window slides on activity. Beta retries a lost refresh
