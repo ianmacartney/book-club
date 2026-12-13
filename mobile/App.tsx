@@ -148,14 +148,19 @@ function Shell(props: { clubName: string }) {
 
       <UpdateBanner />
 
-      <View style={styles.body}>
-        {tab === "feed" && <FeedScreen />}
-        {tab === "book" && (
-          <BookScreen onChooseBook={() => setTab("library")} />
-        )}
-        {tab === "library" && <LibraryScreen />}
-        {tab === "club" && <ClubScreen />}
-      </View>
+      {/* The feed measures keyboard overlap in screen coordinates. Keep its
+          KeyboardAvoidingView directly under the full-screen root. */}
+      {tab === "feed" ? (
+        <FeedScreen />
+      ) : (
+        <View style={styles.body}>
+          {tab === "book" && (
+            <BookScreen onChooseBook={() => setTab("library")} />
+          )}
+          {tab === "library" && <LibraryScreen />}
+          {tab === "club" && <ClubScreen />}
+        </View>
+      )}
 
       <View
         style={[styles.tabBar, { paddingBottom: insets.bottom || space(2) }]}
